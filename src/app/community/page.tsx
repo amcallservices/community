@@ -562,7 +562,7 @@ export default function CommunityPage() {
 
   return (
     <div className="min-h-screen bg-ivory">
-      <div className="max-w-6xl mx-auto px-4 py-6 lg:grid lg:grid-cols-[250px_minmax(0,1fr)] xl:grid-cols-[250px_minmax(0,1fr)_290px] lg:gap-6">
+      <div className="max-w-[1480px] mx-auto px-4 py-6 lg:grid lg:grid-cols-[250px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_320px] lg:gap-8">
         <aside className="hidden lg:block">
           <div className="sticky top-20 space-y-1">
             {user ? (
@@ -581,7 +581,7 @@ export default function CommunityPage() {
           </div>
         </aside>
 
-        <main className="min-w-0 max-w-2xl w-full mx-auto">
+        <main className="min-w-0 max-w-4xl w-full mx-auto">
           {user && suspendedUntil && new Date(suspendedUntil) > new Date() && (
             <div role="alert" className="mb-4 rounded-2xl border-2 border-brass bg-brass/20 p-4 font-semibold">
               Sei sospeso: non puoi pubblicare post e commenti fino a {new Date(suspendedUntil).toLocaleString("it-IT", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}. Puoi comunque leggere e mettere Mi piace.

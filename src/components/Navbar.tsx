@@ -59,7 +59,7 @@ export default function Navbar() {
 
   return (
     <nav className="bg-ink text-paper sticky top-0 z-50">
-      <div className="max-w-6xl mx-auto px-4 md:px-8">
+      <div className={`${pathname === "/community" ? "max-w-[1480px]" : "max-w-6xl"} mx-auto px-4 md:px-8`}>
         <div className="flex items-center justify-between h-16">
           <Link href="/" className="flex items-center gap-3" aria-label="Self Publishing Italia">
             <img src="/logo.svg" alt="" width={40} height={40} className="w-10 h-10 rounded-xl" />
