@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { upload } from "@vercel/blob/client";
-import { Mic, Plus, Trash2, Send, X } from "lucide-react";
+import { Mic, Plus, Trash2, Send, X, Image as ImageIcon, Link as LinkIcon } from "lucide-react";
+import { renderRich } from "@/lib/sanitize";
 
 type Pod = { id: number; title: string; description: string | null; audioUrl: string; createdAt: string };
 
@@ -15,6 +16,12 @@ export default function PodcastPage() {
   const [desc, setDesc] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [share, setShare] = useState(true);
+  const [images, setImages] = useState<string[]>([]);
+  const [links, setLinks] = useState<{ url: string; label: string }[]>([]);
+  const [showLink, setShowLink] = useState(false);
+  const [linkUrl, setLinkUrl] = useState("");
+  const [linkLabel, setLinkLabel] = useState("");
+  const [imgBusy, setImgBusy] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [err, setErr] = useState("");
   const [toast, setToast] = useState("");
@@ -28,6 +35,27 @@ export default function PodcastPage() {
     load();
   }, []);
 
+  const addImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    if (!f.type.startsWith("image/")) { setErr("Scegli un file immagine (jpg, png, webp, gif)."); return; }
+    setErr(""); setImgBusy(true);
+    try {
+      const blob = await upload(f.name.replace(/[^\w.\-]+/g, "_"), f, { access: "public", handleUploadUrl: "/api/upload", contentType: f.type });
+      setImages(a => [...a, blob.url]);
+    } catch (e: any) { setErr(e?.message ? `Immagine non caricata: ${String(e.message).slice(0, 100)}` : "Immagine non caricata. Riprova."); }
+    setImgBusy(false);
+  };
+
+  const addLink = () => {
+    let u = linkUrl.trim();
+    if (!u) return;
+    if (!/^https?:\/\//i.test(u)) u = "https://" + u;
+    setLinks(l => [...l, { url: u, label: linkLabel.trim() || u }]);
+    setLinkUrl(""); setLinkLabel(""); setShowLink(false);
+  };
+
   const save = async () => {
     setErr("");
     if (title.trim().length < 2) { setErr("Scrivi un titolo."); return; }
@@ -38,9 +66,9 @@ export default function PodcastPage() {
     setProgress(0);
     try {
       const blob = await upload(file.name.replace(/[^\w.\-]+/g, "_"), file, { access: "public", handleUploadUrl: "/api/upload", multipart: true, contentType: type, onUploadProgress: ({ percentage }) => setProgress(Math.round(percentage)) });
-      const r = await fetch("/api/podcast", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, description: desc, url: blob.url, share }) });
+      const r = await fetch("/api/podcast", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, description: [desc.trim(), ...images.map(u => `<img src="${u}">`), ...links.map(l => `<a href="${l.url}">${l.label.replace(/[<>"]/g, "")}</a>`)].filter(Boolean).join("\n"), url: blob.url, share }) });
       if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || "Errore"); }
-      setTitle(""); setDesc(""); setFile(null); setForm(false);
+      setTitle(""); setDesc(""); setFile(null); setImages([]); setLinks([]); setForm(false);
       say(share ? "Podcast pubblicato e condiviso nella community" : "Podcast pubblicato");
       load();
     } catch (e: any) {
@@ -74,6 +102,27 @@ export default function PodcastPage() {
         <div className="mt-5 bg-white border border-line rounded-2xl p-4 space-y-3">
           <input value={title} onChange={e => setTitle(e.target.value)} maxLength={150} placeholder="Titolo" aria-label="Titolo" className="w-full border border-line rounded-xl px-3 py-2" />
           <textarea value={desc} onChange={e => setDesc(e.target.value)} rows={3} maxLength={3000} placeholder="Descrizione (facoltativa)" aria-label="Descrizione" className="w-full border border-line rounded-xl px-3 py-2" />
+          <div className="flex flex-wrap items-center gap-3 text-sm font-semibold">
+            <label className="inline-flex items-center gap-1.5 cursor-pointer text-wine hover:underline"><ImageIcon className="w-4 h-4" />{imgBusy ? "Carico…" : "Aggiungi immagine"}<input type="file" accept="image/*" onChange={addImage} disabled={imgBusy} className="hidden" /></label>
+            <button type="button" onClick={() => setShowLink(v => !v)} className="inline-flex items-center gap-1.5 text-wine hover:underline"><LinkIcon className="w-4 h-4" />Aggiungi link</button>
+          </div>
+          {showLink && (
+            <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+              <input value={linkUrl} onChange={e => setLinkUrl(e.target.value)} placeholder="Indirizzo (https://…)" aria-label="Indirizzo del link" className="border border-line rounded-xl px-3 py-2" />
+              <input value={linkLabel} onChange={e => setLinkLabel(e.target.value)} maxLength={80} placeholder="Testo del link (facoltativo)" aria-label="Testo del link" className="border border-line rounded-xl px-3 py-2" />
+              <button type="button" onClick={addLink} className="px-4 py-2 rounded-xl bg-ivory2 font-semibold hover:bg-line">Aggiungi</button>
+            </div>
+          )}
+          {(images.length > 0 || links.length > 0) && (
+            <div className="flex flex-wrap gap-2">
+              {images.map((u, i) => (
+                <div key={u} className="relative"><img src={u} alt="Immagine aggiunta" className="h-16 w-16 object-cover rounded-lg border border-line" /><button type="button" onClick={() => setImages(a => a.filter((_, j) => j !== i))} aria-label="Togli immagine" className="absolute -top-1.5 -right-1.5 bg-navy text-white rounded-full p-0.5"><X className="w-3 h-3" /></button></div>
+              ))}
+              {links.map((l, i) => (
+                <span key={l.url + i} className="inline-flex items-center gap-1.5 bg-ivory2 rounded-full pl-3 pr-1.5 py-1 text-sm"><LinkIcon className="w-3.5 h-3.5" />{l.label}<button type="button" onClick={() => setLinks(a => a.filter((_, j) => j !== i))} aria-label="Togli link" className="p-0.5"><X className="w-3.5 h-3.5" /></button></span>
+              ))}
+            </div>
+          )}
           <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac" onChange={e => setFile(e.target.files?.[0] || null)} aria-label="File audio" className="block w-full text-sm" />
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={share} onChange={e => setShare(e.target.checked)} />Condividilo anche con un post nella community</label>
           {progress !== null && <div role="status" className="h-2 rounded-full bg-ivory2 overflow-hidden"><div className="h-full bg-wine transition-all" style={{ width: `${progress}%` }} /></div>}
@@ -99,7 +148,7 @@ export default function PodcastPage() {
                 </div>
               )}
             </div>
-            {p.description && <p className="mt-2 text-sm text-navy/80 whitespace-pre-wrap">{p.description}</p>}
+            {p.description && <div className="mt-2 text-sm text-navy/80 whitespace-pre-wrap [&_img]:max-h-80 [&_img]:rounded-xl" dangerouslySetInnerHTML={{ __html: renderRich(p.description) }} />}
             <audio src={p.audioUrl} controls preload="metadata" className="mt-3 w-full" />
           </article>
         ))}
