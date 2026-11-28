@@ -269,3 +269,14 @@ model AppFlag {
   key   String @id
   value String @default("")
 }
+
+model Podcast {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String?
+  audioUrl    String
+  authorId    Int
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+}

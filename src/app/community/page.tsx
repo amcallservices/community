@@ -7,7 +7,7 @@ import Stories from "@/components/Stories";
 import GuidedTour from "@/components/GuidedTour";
 import { timeAgo } from "@/components/NotificationBell";
 import { upload } from "@vercel/blob/client";
-import { Compass, Heart, FileText, MessageCircle, Trash2, X, Send, Image, Link as LinkIcon, Share2, Check, ChevronDown, CalendarDays, Users, MessageSquare, User as UserIcon, Video as VideoIcon, Search, ArrowUp, Smile, Flag, Hash, BarChart3, Briefcase, Pin } from "lucide-react";
+import { Mic, Compass, Heart, FileText, MessageCircle, Trash2, X, Send, Image, Link as LinkIcon, Share2, Check, ChevronDown, CalendarDays, Users, MessageSquare, User as UserIcon, Video as VideoIcon, Search, ArrowUp, Smile, Flag, Hash, BarChart3, Briefcase, Pin } from "lucide-react";
 
 type Post = { id: number; title: string; content: string; authorId?: number; authorNome: string; authorCogen: string; authorRole: string; authorAvatar: string | null; likes: number; comments: number; category: string; pinned?: boolean; createdAt: string; reactions?: Record<string, number>; myReaction?: string | null; poll?: { options: { text: string; votes: number }[]; total: number; mine: number | null } | null };
 type Comment = { id: number; text: string; authorId?: number; authorNome: string; authorCogen: string; authorAvatar: string | null; time: string; parentId?: number | null; createdAt?: string };
@@ -36,7 +36,7 @@ const textOn = (c: string) => (c === "#5b3df5" || c === "#ff6b6b" ? "#fff" : "#1
 
 function PostBody({ content, onZoom, members, onTag }: { content: string; onZoom: (src: string) => void; members: Member[]; onTag: (t: string) => void }) {
   const parsed = parseRich(content);
-  const { images, pdfs, videos } = parsed;
+  const { images, pdfs, videos, audios } = parsed;
   const html = decorate(parsed.html, members);
   const [open, setOpen] = useState(false);
   const long = html.length > 260 || html.split("\n").length > 4;
@@ -60,6 +60,9 @@ function PostBody({ content, onZoom, members, onTag }: { content: string; onZoom
       )}
       {videos.map((src, i) => (
         <video key={i} src={src} controls playsInline preload="metadata" className="mt-3 w-full max-h-[32rem] rounded-xl bg-navy" />
+      ))}
+      {audios.map((src, i) => (
+        <audio key={i} src={src} controls preload="metadata" className="mt-3 w-full" />
       ))}
       {pdfs.map((f, i) => (
         <a key={i} href={f.url} target="_blank" rel="noopener noreferrer nofollow" className="mt-3 flex items-center gap-3 p-3 rounded-2xl bg-ivory2 border-2 border-line hover:border-wine transition">
@@ -118,6 +121,7 @@ export default function CommunityPage() {
   const [pdfError, setPdfError] = useState("");
   const pdfInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
+  const audioInputRef = useRef<HTMLInputElement>(null);
   const commentPdfInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const commentFileInputRef = useRef<HTMLInputElement>(null);
@@ -295,6 +299,25 @@ export default function CommunityPage() {
       else setNewComment(prev => prev + html);
     } catch (err: any) {
       setPdfError(err?.message ? `Video non caricato: ${String(err.message).slice(0, 100)}` : "Caricamento non riuscito. Riprova.");
+    }
+    setPdfProgress(null);
+  };
+
+  const uploadAudio = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f0 = e.target.files?.[0];
+    e.target.value = "";
+    if (!f0) return;
+    setPdfError("");
+    const EXT: Record<string, string> = { mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg", aac: "audio/aac", opus: "audio/ogg", flac: "audio/flac", webm: "audio/webm" };
+    const type = f0.type || EXT[(f0.name.split(".").pop() || "").toLowerCase()] || "";
+    if (!type.startsWith("audio/")) { setPdfError("Puoi caricare solo file audio (mp3, m4a, wav…)."); return; }
+    if (f0.size > 500 * 1024 * 1024) { setPdfError("L'audio supera il limite di 500 MB."); return; }
+    setPdfProgress(0);
+    try {
+      const blob = await upload(f0.name.replace(/[^\w.\-]+/g, "_"), f0, { access: "public", handleUploadUrl: "/api/upload", multipart: true, contentType: type, onUploadProgress: ({ percentage }) => setPdfProgress(Math.round(percentage)) });
+      setNewContent(prev => prev + `\n<audio src="${blob.url}" controls></audio>\n`);
+    } catch (err: any) {
+      setPdfError(err?.message ? `Audio non caricato: ${String(err.message).slice(0, 100)}` : "Caricamento non riuscito. Riprova.");
     }
     setPdfProgress(null);
   };
@@ -572,6 +595,7 @@ export default function CommunityPage() {
             )}
             <Link href="/messaggi" className={side}><MessageSquare className="w-6 h-6 text-wine" />Messaggi</Link>
             <Link href="/eventi" className={side}><CalendarDays className="w-6 h-6 text-wine" />Eventi</Link>
+            <Link href="/podcast" className={side}><Mic className="w-6 h-6 text-wine" />Podcast</Link>
             <Link href="/consulenza" className={side}><Briefcase className="w-6 h-6 text-wine" />Consulenza</Link>
             <Link href="/video" className={side}><VideoIcon className="w-6 h-6 text-wine" />Video</Link>
             {isAdmin && <Link href="/utenti" className={side}><Users className="w-6 h-6 text-wine" />Utenti</Link>}
@@ -642,9 +666,11 @@ export default function CommunityPage() {
               <input type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp" onChange={e => uploadImages(e, "post")} ref={fileInputRef} className="hidden" />
               <input type="file" accept="application/pdf,.pdf" onChange={e => uploadPdf(e, "post")} ref={pdfInputRef} className="hidden" />
               <input type="file" accept="video/*" onChange={e => uploadVideo(e, "post")} ref={videoInputRef} className="hidden" />
+              <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac" onChange={uploadAudio} ref={audioInputRef} className="hidden" />
               <div data-tour="allegati" className="flex items-center gap-0.5 mt-3 pt-2 border-t border-ivory2 text-xs font-semibold">
                 <button onClick={() => { setShowNewPost(true); fileInputRef.current?.click(); }} className="flex items-center justify-center gap-1 px-2 py-1 rounded-lg hover:bg-ivory2"><Image className="w-4 h-4 text-mint" /><span className="hidden sm:inline">Foto</span></button>
                 <button onClick={() => { setShowNewPost(true); videoInputRef.current?.click(); }} disabled={pdfProgress !== null} className="flex items-center justify-center gap-1 px-2 py-1 rounded-lg hover:bg-ivory2 disabled:opacity-60"><VideoIcon className="w-4 h-4 text-wine" /><span className="hidden sm:inline">Video</span></button>
+                <button onClick={() => { setShowNewPost(true); audioInputRef.current?.click(); }} disabled={pdfProgress !== null} className="flex items-center justify-center gap-1 px-2 py-1 rounded-lg hover:bg-ivory2 disabled:opacity-60"><Mic className="w-4 h-4 text-mint" /><span className="hidden sm:inline">Audio</span></button>
                 <button onClick={() => { setShowNewPost(true); pdfInputRef.current?.click(); }} disabled={pdfProgress !== null} className="flex items-center justify-center gap-1 px-2 py-1 rounded-lg hover:bg-ivory2 disabled:opacity-60"><FileText className="w-4 h-4 text-coral" /><span className="hidden sm:inline">PDF</span></button>
                 <button onClick={() => { setShowNewPost(true); setShowLinkInput(v => !v); }} className="flex items-center justify-center gap-1 px-2 py-1 rounded-lg hover:bg-ivory2"><LinkIcon className="w-4 h-4 text-wine" /><span className="hidden sm:inline">Link</span></button>
                 <button onClick={() => { setShowNewPost(true); setPollOn(v => !v); }} aria-pressed={pollOn} className={`flex items-center justify-center gap-1 px-2 py-1 rounded-lg hover:bg-ivory2 ${pollOn ? "bg-ivory2" : ""}`}><BarChart3 className="w-4 h-4 text-coral" /><span className="hidden sm:inline">Sondaggio</span></button>
