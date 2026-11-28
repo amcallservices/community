@@ -10,6 +10,7 @@ const STEPS: Step[] = [
   { target: "allegati", title: "Allega quello che vuoi", text: "Foto, video, PDF, link, sondaggi ed emoji: scegli la categoria e poi premi Pubblica." },
   { target: "filtri", title: "Cerca e filtra", text: "Trova i post per parola, per categoria o solo quelli con foto e PDF. Con \"I miei\" rivedi i tuoi." },
   { target: "nav-/eventi", title: "Eventi", text: "Dirette, incontri e workshop con data e ora: iscriviti per non perderli." },
+  { target: "nav-/podcast", title: "Podcast", text: "Ascolta le puntate in ordine, una dopo l\u2019altra: scrittura, pubblicazione e promozione dei libri." },
   { target: "nav-/consulenza", title: "Consulenze", text: "Prenota una videochiamata con un esperto per il tuo libro e paga online in sicurezza." },
   { target: "nav-/messaggi", title: "Messaggi", text: "Scrivi in privato agli altri autori della community." },
   { target: "campanella", title: "Notifiche", text: "Qui trovi risposte, menzioni e novità. Ti arriva anche una email." },
