@@ -4,7 +4,7 @@ import { upload } from "@vercel/blob/client";
 import { Mic, Plus, Trash2, Send, X, Image as ImageIcon, Link as LinkIcon } from "lucide-react";
 import { renderRich } from "@/lib/sanitize";
 
-type Pod = { id: number; title: string; description: string | null; audioUrl: string; createdAt: string };
+type Pod = { id: number; num: number; title: string; description: string | null; audioUrl: string; createdAt: string };
 
 const EXT: Record<string, string> = { mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg", aac: "audio/aac", opus: "audio/ogg", flac: "audio/flac", webm: "audio/webm" };
 
@@ -16,6 +16,7 @@ export default function PodcastPage() {
   const [desc, setDesc] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [share, setShare] = useState(true);
+  const [episode, setEpisode] = useState("");
   const [images, setImages] = useState<string[]>([]);
   const [links, setLinks] = useState<{ url: string; label: string }[]>([]);
   const [showLink, setShowLink] = useState(false);
@@ -66,9 +67,9 @@ export default function PodcastPage() {
     setProgress(0);
     try {
       const blob = await upload(file.name.replace(/[^\w.\-]+/g, "_"), file, { access: "public", handleUploadUrl: "/api/upload", multipart: true, contentType: type, onUploadProgress: ({ percentage }) => setProgress(Math.round(percentage)) });
-      const r = await fetch("/api/podcast", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, description: [desc.trim(), ...images.map(u => `<img src="${u}">`), ...links.map(l => `<a href="${l.url}">${l.label.replace(/[<>"]/g, "")}</a>`)].filter(Boolean).join("\n"), url: blob.url, share }) });
+      const r = await fetch("/api/podcast", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, episode: episode.trim() ? Number(episode) : undefined, description: [desc.trim(), ...images.map(u => `<img src="${u}">`), ...links.map(l => `<a href="${l.url}">${l.label.replace(/[<>"]/g, "")}</a>`)].filter(Boolean).join("\n"), url: blob.url, share }) });
       if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || "Errore"); }
-      setTitle(""); setDesc(""); setFile(null); setImages([]); setLinks([]); setForm(false);
+      setTitle(""); setDesc(""); setFile(null); setImages([]); setLinks([]); setEpisode(""); setForm(false);
       say(share ? "Podcast pubblicato e condiviso nella community" : "Podcast pubblicato");
       load();
     } catch (e: any) {
@@ -100,7 +101,10 @@ export default function PodcastPage() {
 
       {isAdmin && form && (
         <div className="mt-5 bg-white border border-line rounded-2xl p-4 space-y-3">
-          <input value={title} onChange={e => setTitle(e.target.value)} maxLength={150} placeholder="Titolo" aria-label="Titolo" className="w-full border border-line rounded-xl px-3 py-2" />
+          <div className="grid gap-3 sm:grid-cols-[1fr_9rem]">
+            <input value={title} onChange={e => setTitle(e.target.value)} maxLength={150} placeholder="Titolo" aria-label="Titolo" className="w-full border border-line rounded-xl px-3 py-2" />
+            <input value={episode} onChange={e => setEpisode(e.target.value.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" placeholder="N. puntata" aria-label="Numero della puntata (facoltativo: se vuoto è il successivo)" className="w-full border border-line rounded-xl px-3 py-2" />
+          </div>
           <textarea value={desc} onChange={e => setDesc(e.target.value)} rows={3} maxLength={3000} placeholder="Descrizione (facoltativa)" aria-label="Descrizione" className="w-full border border-line rounded-xl px-3 py-2" />
           <div className="flex flex-wrap items-center gap-3 text-sm font-semibold">
             <label className="inline-flex items-center gap-1.5 cursor-pointer text-wine hover:underline"><ImageIcon className="w-4 h-4" />{imgBusy ? "Carico…" : "Aggiungi immagine"}<input type="file" accept="image/*" onChange={addImage} disabled={imgBusy} className="hidden" /></label>
@@ -138,6 +142,7 @@ export default function PodcastPage() {
           <article key={p.id} className="bg-white border border-line rounded-2xl p-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
+                <div className="text-xs font-bold text-wine">Puntata {p.num}</div>
                 <h2 className="font-bold text-navy">{p.title}</h2>
                 <div className="text-xs text-navy/60">{new Date(p.createdAt).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" })}</div>
               </div>

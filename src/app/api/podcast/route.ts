@@ -6,8 +6,11 @@ import { SITE_URL } from '@/lib/site'
 // GET /api/podcast - elenco pubblico dei podcast, dal più recente
 export async function GET() {
   try {
-    const items = await prisma.podcast.findMany({ orderBy: { createdAt: 'desc' }, take: 200 })
-    return NextResponse.json(items)
+    const items = await prisma.podcast.findMany({ orderBy: { id: 'asc' }, take: 500 })
+    // Numero della puntata: quello scelto, altrimenti la posizione per ordine di caricamento
+    const out = items.map((p, i) => ({ ...p, num: p.episode ?? i + 1 }))
+    out.sort((a, b) => a.num - b.num || a.id - b.id)
+    return NextResponse.json(out)
   } catch {
     return NextResponse.json([])
   }
@@ -24,7 +27,10 @@ export async function POST(request: NextRequest) {
     const url = typeof b.url === 'string' ? b.url : ''
     if (title.length < 2) return NextResponse.json({ error: 'Scrivi un titolo' }, { status: 400 })
     if (!/^https:\/\/[^\s"<>]+$/i.test(url)) return NextResponse.json({ error: 'File audio non valido' }, { status: 400 })
-    const p = await prisma.podcast.create({ data: { title, description, audioUrl: url, authorId: user.id } })
+    const all = await prisma.podcast.findMany({ select: { episode: true } })
+    const asked = Math.round(Number(b.episode))
+    const episode = asked >= 1 && asked <= 9999 ? asked : Math.max(all.length, ...all.map(x => x.episode ?? 0)) + 1
+    const p = await prisma.podcast.create({ data: { title, description, audioUrl: url, episode, authorId: user.id } })
     if (b.share) await sharePost(p, user.id)
     return NextResponse.json(p)
   } catch {
@@ -32,9 +38,9 @@ export async function POST(request: NextRequest) {
   }
 }
 
-async function sharePost(p: { title: string; description: string | null; audioUrl: string }, authorId: number) {
+async function sharePost(p: { title: string; description: string | null; audioUrl: string; episode?: number | null }, authorId: number) {
   const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
-  const content = `\u{1F399}️ Nuovo podcast: ${p.title}${p.description ? `\n\n${p.description}` : ''}\n<audio src="${esc(p.audioUrl)}" controls></audio>\n<a href="${SITE_URL}/podcast">Tutti i podcast</a>`
+  const content = `\u{1F399}️ Nuovo podcast${p.episode ? ` \u2014 puntata ${p.episode}` : ''}: ${p.title}${p.description ? `\n\n${p.description}` : ''}\n<audio src="${esc(p.audioUrl)}" controls></audio>\n<a href="${SITE_URL}/podcast">Tutti i podcast</a>`
   await prisma.post.create({ data: { title: '', content, authorId, category: 'generale' } })
 }
 

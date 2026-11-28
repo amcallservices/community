@@ -275,6 +275,7 @@ model Podcast {
   title       String
   description String?
   audioUrl    String
+  episode     Int?
   authorId    Int
   createdAt   DateTime @default(now())
 
